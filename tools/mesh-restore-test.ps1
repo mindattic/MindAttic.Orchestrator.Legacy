@@ -43,7 +43,7 @@ if ($onHost -and -not $Dest) { $Dest = Get-MeshHostBackupFolder; $NoPull = $true
 if (-not $Dest) {
     $paths = Join-Path $PSScriptRoot '..\..\mindattic-agent-standard\shared\paths.ps1'
     $temp = if (Test-Path $paths) { . $paths; Get-MindAtticTemp } elseif ($env:MINDATTIC_TEMP) { $env:MINDATTIC_TEMP } else { 'R:\' }
-    $Dest = Join-Path $temp 'Backup\MindAttic\mesh'
+    $Dest = Join-Path $temp 'Backups\Databases\mesh'
 }
 $logDir = Join-Path $Dest 'log'
 $log = Join-Path $Dest 'mesh-backup.log'

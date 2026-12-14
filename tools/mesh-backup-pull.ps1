@@ -41,12 +41,12 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'mesh-backup-common.ps1')
-# Default: Backup\MindAttic\mesh under the Temp folder chosen at setup (R:\Backup\MindAttic\mesh on the rig), resolved by
-# the workspace's shared\paths.ps1 when it is there.
+# Default: Backups\Databases\mesh under the Temp folder chosen at setup (R:\Backups\Databases\mesh on the rig, beside every
+# other database backup, M.ORCH-T5019), resolved by the workspace's shared\paths.ps1 when it is there.
 if (-not $Dest) {
     $paths = Join-Path $PSScriptRoot '..\..\mindattic-agent-standard\shared\paths.ps1'
     $temp = if (Test-Path $paths) { . $paths; Get-MindAtticTemp } elseif ($env:MINDATTIC_TEMP) { $env:MINDATTIC_TEMP } else { 'R:\' }
-    $Dest = Join-Path $temp 'Backup\MindAttic\mesh'
+    $Dest = Join-Path $temp 'Backups\Databases\mesh'
 }
 # The Vault settings MeshBackupKeepDays and MeshLogBackupMinutes, as the Orchestrator writes them to its settings.json,
 # unless given as parameters.
@@ -68,14 +68,16 @@ function Log($text) { $line = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $tex
 function Invoke-Forced([string]$Command, [string]$OutFile, [string]$ErrFile) {
     # cmd redirection keeps the stream binary-clean (PowerShell 5.1 would re-encode it). Every call is bounded (M.ORCH-T2678):
     # ssh itself gives up on a dead link (ConnectTimeout, ServerAlive*), and a call still running after -SshTimeoutSeconds
-    # (the Vault setting MeshBackupSshTimeoutSeconds, else 1800) is killed with its children and fails the whole run, so a hung
-    # ssh cannot hold the scheduled task.
-    $line = "ssh -p $Port -i `"$Key`" -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new root@$Server $Command > `"$OutFile`" 2> `"$ErrFile`""
+    # (the Vault setting MeshBackupSshTimeoutSeconds, else 1800) is killed with its children and counted as a failure; the run
+    # carries on, so a hung 'config' or 'logs' call no longer costs the night's full backups (M.ORCH-T5019).
+    # -n: stdin from NUL. Under the Scheduler's headless console ssh's stdin is a console that never reaches EOF, and the
+    # Windows ssh client then hung after the remote command had exited (every 'config' from 2026-12-10 on, M.ORCH-T5019).
+    $line = "ssh -n -p $Port -i `"$Key`" -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new root@$Server $Command > `"$OutFile`" 2> `"$ErrFile`""
     $p = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -ArgumentList "/c `"$line`"" -WindowStyle Hidden -PassThru
     if (-not $p.WaitForExit($SshTimeoutSeconds * 1000)) {
         & taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null
-        Log "FAIL ssh '$($Command.Split(' ')[0])': no answer in $SshTimeoutSeconds s; killed, run failed"
-        exit 1
+        Log "FAIL ssh '$($Command.Split(' ')[0])': no answer in $SshTimeoutSeconds s; killed"
+        return -1
     }
     $p.ExitCode
 }
@@ -176,4 +178,11 @@ foreach ($db in 'tickets', 'mesh') {
 }
 
 Remove-OldBackups
+# A failed night reaches the owner (M.ORCH-T5019): Task Scheduler shows 0 for every job (conhost --headless drops the exit code),
+# so the run log alone let four nights without a full backup go unnoticed.
+if ($failed) {
+    $psst = Get-Command psst -EA SilentlyContinue
+    if ($psst) { & $psst.Source --silent test "Mesh backup FAILED: $failed failure(s) (see $log)" | Out-Null }
+    else { Log 'alert not sent: psst not found' }
+}
 exit $failed
