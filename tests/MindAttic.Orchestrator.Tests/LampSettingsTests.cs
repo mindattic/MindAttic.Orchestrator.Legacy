@@ -254,6 +254,10 @@ public sealed class LampSettingsTests
         Case("groomAfterDays", s => s with { GroomAfterDays = 14 }, 14, v => v.GroomAfterDays = 60, 60, s => s.GroomAfterDays),
         Case("logKeepDays", s => s with { LogKeepDays = 90 }, 90, v => v.LogKeepDays = 14, 14, s => s.LogKeepDays),
         Case("termLogKeepDays", s => s with { TermLogKeepDays = 3 }, 3, v => v.TermLogKeepDays = 0, 0, s => s.TermLogKeepDays),
+        Case("logPruneBatchRows", s => s with { LogPruneBatchRows = 2000 }, 2000, v => v.LogPruneBatchRows = 10000, 10000, s => s.LogPruneBatchRows),
+        Case("logPruneMaxSeconds", s => s with { LogPruneMaxSeconds = 10 }, 10d, v => v.LogPruneMaxSeconds = 45, 45d, s => s.LogPruneMaxSeconds),
+        Case("logBusyTimeoutMs", s => s with { LogBusyTimeoutMs = 15000 }, 15000, v => v.LogBusyTimeoutMs = 60000, 60000, s => s.LogBusyTimeoutMs),
+        Case("logWalLimitMb", s => s with { LogWalLimitMb = 32 }, 32, v => v.LogWalLimitMb = 128, 128, s => s.LogWalLimitMb),
         // Growth caps (M.ORCH-T1681): disk-cleanup.log rotation, database age-prune and VACUUM, transcript retention
         Case("diskCleanupLogMaxKb", s => s with { DiskCleanupLogMaxKb = 2048 }, 2048, v => v.DiskCleanupLogMaxKb = 0, 0, s => s.DiskCleanupLogMaxKb),
         Case("diskCleanupLogKeep", s => s with { DiskCleanupLogKeep = 5 }, 5, v => v.DiskCleanupLogKeep = 2, 2, s => s.DiskCleanupLogKeep),
